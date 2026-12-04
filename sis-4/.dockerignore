@@ -1,0 +1,9 @@
+.venv
+.env
+.pytest_cache
+__pycache__
+certs
+tests
+k8s
+benchmarks
+app/api/catalog_pb2*
