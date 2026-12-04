@@ -21,6 +21,11 @@ class Settings(BaseSettings):
     fault_injection: bool = False
     read_database_url: str | None = None
     outbox_poll_interval: float = 0.2
+    kafka_bootstrap: str = "localhost:9092"
+    kafka_topic: str = "catalog.product-events"
+    kafka_partitions: int = 3
+    kafka_group: str = "catalog-cache-search"
+    kafka_timeout: float = 5.0
 
 
 settings = Settings()

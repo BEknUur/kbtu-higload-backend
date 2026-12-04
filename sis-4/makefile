@@ -1,4 +1,4 @@
-.PHONY: up down clean psql migrate revision seed rest proto grpc certs rest-tls test bench outbox cache-stats
+.PHONY: up down clean psql migrate revision seed rest proto grpc certs rest-tls test bench relay consumer cache-stats events
 
 COUNT ?= 10000
 
@@ -46,8 +46,14 @@ test:
 bench:
 	uv run python bench.py
 
-outbox:
-	uv run python -m app.workers.outbox_worker
+relay:
+	uv run python -m app.workers.outbox_relay
+
+consumer:
+	uv run python -m app.workers.event_consumer
 
 cache-stats:
 	docker compose exec redis redis-cli INFO stats | grep -E "keyspace_(hits|misses)"
+
+events:
+	docker compose exec kafka /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 --describe --group catalog-cache-search

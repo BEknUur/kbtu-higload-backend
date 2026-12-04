@@ -10,7 +10,7 @@ from sqlalchemy import event
 
 from app.cache import cache
 from app.services import service
-from app.workers import outbox_worker
+from app.workers import event_consumer, outbox_relay
 from app.api import catalog_pb2 as pb
 from app.api import catalog_pb2_grpc as pb_grpc
 from app.clients import rest_request
@@ -343,28 +343,37 @@ async def test_catalog_works_when_redis_is_down(monkeypatch: pytest.MonkeyPatch)
     await dispose()
 
 
-async def test_outbox_worker_reindexes_and_invalidates(rest: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_outbox_events_go_through_kafka(rest: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch) -> None:
     redis_client = redis.from_url(settings.redis_url, decode_responses=True)
     monkeypatch.setattr(cache, "client", redis_client)
     search = FakeSearchIndex()
+    await outbox_relay.ensure_topic()
+    producer = outbox_relay.new_producer()
+    consumer = event_consumer.new_consumer(group_id=unique("test"))
+    await producer.start()
+    await consumer.start()
 
-    async def drain() -> None:
-        while await outbox_worker.process_batch(search):
+    async def relay_and_consume(done) -> None:
+        while await outbox_relay.relay_batch(producer):
             pass
+        async with asyncio.timeout(15):
+            while not done():
+                await event_consumer.consume_batch(consumer, search)
 
-    product = (await create(rest)).json()
-    await rest.patch(
-        f"{PRODUCTS}/{product['id']}", json={"name": "Indexed"}, headers={"Idempotency-Key": unique("key"), "If-Match": "1"}
-    )
-    await redis_client.set(f"product:{product['id']}", "stale")
-    await drain()
+    try:
+        product = (await create(rest)).json()
+        await rest.patch(
+            f"{PRODUCTS}/{product['id']}", json={"name": "Indexed"}, headers={"Idempotency-Key": unique("key"), "If-Match": "1"}
+        )
+        await redis_client.set(f"product:{product['id']}", "stale")
+        await relay_and_consume(lambda: search.documents.get(product["id"], {}).get("name") == "Indexed")
+        assert not await redis_client.exists(f"product:{product['id']}")
 
-    assert search.documents[product["id"]]["name"] == "Indexed"
-    assert not await redis_client.exists(f"product:{product['id']}")
-
-    await rest.delete(f"{PRODUCTS}/{product['id']}")
-    await drain()
-    assert product["id"] not in search.documents
+        await rest.delete(f"{PRODUCTS}/{product['id']}")
+        await relay_and_consume(lambda: product["id"] not in search.documents)
+    finally:
+        await consumer.stop()
+        await producer.stop()
 
     async with engine.connect() as conn:
         pending = (await conn.exec_driver_sql(
