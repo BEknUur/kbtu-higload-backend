@@ -1,4 +1,4 @@
-.PHONY: up down clean psql migrate revision seed rest proto grpc certs rest-tls test bench outbox
+.PHONY: up down clean psql migrate revision seed rest proto grpc certs rest-tls test bench outbox cache-stats
 
 COUNT ?= 10000
 
@@ -48,3 +48,6 @@ bench:
 
 outbox:
 	uv run python -m app.workers.outbox_worker
+
+cache-stats:
+	docker compose exec redis redis-cli INFO stats | grep -E "keyspace_(hits|misses)"

@@ -1,10 +1,11 @@
+import asyncio
 import hashlib
 import json
 from collections import Counter
-from collections.abc import Sequence
 from decimal import Decimal
 from typing import Any
 
+from pydantic import TypeAdapter
 from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,7 +14,7 @@ from app.cache import cache
 from app.config import settings
 from app.database.db import ReadSession, Session
 from app.database.models import Category, IdempotencyKey, OutboxEvent, Product
-from app.schemas import ProductCreate, ProductOut, ProductPage, ProductUpdate
+from app.schemas import CategoryOut, ProductCreate, ProductOut, ProductPage, ProductUpdate
 
 ACTIVE = "active"
 DELETED = "deleted"
@@ -42,6 +43,8 @@ class Unavailable(Exception):
 
 
 _fault_attempts: Counter[str] = Counter()
+_loading: dict[int, asyncio.Task[ProductOut | None]] = {}
+CATEGORY_LIST = TypeAdapter(list[CategoryOut])
 
 
 def inject_fault(fault_id: str | None, fail_times: int) -> None:
@@ -59,11 +62,26 @@ async def get_product(product_id: int) -> ProductOut:
     if cached is not None:
         return ProductOut.model_validate_json(cached)
 
+    # Single-flight: concurrent misses for one id share one DB read instead of a stampede.
+    # ponytail: per pod, so N pods still make up to N reads per key; a Redis lock if that ever matters.
+    task = _loading.get(product_id)
+    if task is None:
+        task = asyncio.create_task(_load_product(product_id))
+        _loading[product_id] = task
+        task.add_done_callback(lambda _: _loading.pop(product_id, None))
+    # shield: a waiter whose deadline ends must not cancel the load for the others
+    product = await asyncio.shield(task)
+    if product is None:
+        raise NotFound
+    return product
+
+
+async def _load_product(product_id: int) -> ProductOut | None:
     async with ReadSession() as session:
         product = await session.get(Product, product_id)
     if product is None or product.status != ACTIVE:
         await cache.put_missing(product_id)
-        raise NotFound
+        return None
 
     result = ProductOut.model_validate(product)
     await cache.put(product_id, result.model_dump_json())
@@ -95,9 +113,16 @@ async def list_products(
     return ProductPage(items=items, next_cursor=next_cursor)
 
 
-async def list_categories() -> Sequence[Category]:
+async def list_categories() -> list[CategoryOut]:
+    cached = await cache.get_categories()
+    if cached is not None:
+        return CATEGORY_LIST.validate_json(cached)
+
     async with ReadSession() as session:
-        return (await session.scalars(select(Category).order_by(Category.id))).all()
+        rows = (await session.scalars(select(Category).order_by(Category.id))).all()
+    result = [CategoryOut.model_validate(row) for row in rows]
+    await cache.put_categories(CATEGORY_LIST.dump_json(result).decode())
+    return result
 
 
 async def create_product(data: ProductCreate, key: str) -> WriteResult:

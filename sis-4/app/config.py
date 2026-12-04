@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     db_timeout: float = 0.050
     cache_ttl: int = 60 
     cachne_not_ttl: int =30
+    categories_ttl: int = 300
     cache_enabled: bool =True
     grpc_bind: str = "127.0.0.1:50051"
     grpc_target: str = "localhost:50051"

@@ -20,6 +20,9 @@ client = redis.from_url(
 )
 
 
+CATEGORIES_KEY = "categories"
+
+
 def _key(product_id: int) -> str:
     return f"product:{product_id}"                    
 
@@ -55,3 +58,15 @@ async def delete(product_id: int) -> None:
 
 async def delete_or_raise(product_id: int) -> None:
     await client.delete(_key(product_id))
+
+
+async def get_categories() -> str | None:
+    if not settings.cache_enabled:
+        return None
+    return await _safe(client.get(CATEGORIES_KEY))
+
+
+async def put_categories(value: str) -> None:
+    if not settings.cache_enabled:
+        return
+    await _safe(client.set(CATEGORIES_KEY, value, ex=settings.categories_ttl))

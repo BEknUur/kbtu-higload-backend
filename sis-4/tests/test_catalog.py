@@ -6,6 +6,7 @@ import httpx
 import pytest
 import redis.asyncio as redis
 from google.protobuf import field_mask_pb2
+from sqlalchemy import event
 
 from app.cache import cache
 from app.services import service
@@ -15,7 +16,7 @@ from app.api import catalog_pb2_grpc as pb_grpc
 from app.clients import rest_request
 from app.config import settings
 from app.services.search import FakeSearchIndex
-from app.database.db import dispose, engine
+from app.database.db import dispose, engine, read_engine
 
 PRODUCTS = "/api/v1/admin/products"
 
@@ -296,6 +297,39 @@ async def test_missing_product_is_cached_as_404(rest: httpx.AsyncClient) -> None
     redis_client = redis.from_url(settings.redis_url, decode_responses=True)
     await rest.get("/api/v1/products/987654321")
     assert await redis_client.get("product:987654321") == cache.MISSING
+    await redis_client.aclose()
+
+
+async def test_concurrent_misses_read_the_database_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    redis_client = redis.from_url(settings.redis_url, decode_responses=True)
+    monkeypatch.setattr(cache, "client", redis_client)
+    await redis_client.delete("product:2")
+    product_reads = 0
+
+    def count(conn, cursor, statement, *args) -> None:
+        nonlocal product_reads
+        product_reads += "FROM products" in statement
+
+    event.listen(read_engine.sync_engine, "before_cursor_execute", count)
+    try:
+        products = await asyncio.gather(*(service.get_product(2) for _ in range(50)))
+    finally:
+        event.remove(read_engine.sync_engine, "before_cursor_execute", count)
+
+    assert {p.id for p in products} == {2}
+    assert product_reads == 1
+    assert await redis_client.exists("product:2")
+    await dispose()
+    await redis_client.aclose()
+
+
+async def test_categories_are_cached(rest: httpx.AsyncClient) -> None:
+    redis_client = redis.from_url(settings.redis_url, decode_responses=True)
+    await redis_client.delete(cache.CATEGORIES_KEY)
+
+    first = (await rest.get("/api/v1/categories")).json()
+    assert await redis_client.exists(cache.CATEGORIES_KEY)
+    assert (await rest.get("/api/v1/categories")).json() == first
     await redis_client.aclose()
 
 
