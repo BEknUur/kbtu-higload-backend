@@ -1,4 +1,4 @@
-.PHONY: up down clean psql migrate revision seed rest proto grpc certs rest-tls test bench relay consumer cache-stats events
+.PHONY: up down clean psql migrate revision seed rest proto grpc certs rest-tls test bench relay consumer cache-stats events k8s-up k8s-image k8s-deploy k8s-seed k8s-status k8s-down
 
 COUNT ?= 10000
 
@@ -57,3 +57,38 @@ cache-stats:
 
 events:
 	docker compose exec kafka /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 --describe --group catalog-cache-search
+
+CLUSTER = sis4
+K = kubectl -n catalog
+METRICS_SERVER = https://github.com/kubernetes-sigs/metrics-server/releases/download/v0.7.2/components.yaml
+
+k8s-up:
+	kind create cluster --name $(CLUSTER) --config k8s/kind.yaml
+	kubectl apply -f $(METRICS_SERVER)
+	# kind kubelets have self-signed certificates
+	kubectl -n kube-system patch deployment metrics-server --type=json \
+		-p '[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-insecure-tls"}]'
+	$(MAKE) k8s-image k8s-deploy
+
+k8s-image:
+	docker build -t catalog:dev .
+	kind load docker-image catalog:dev --name $(CLUSTER)
+
+k8s-deploy:
+	kubectl apply -f k8s/infra.yaml
+	$(K) rollout status statefulset/postgres statefulset/kafka deployment/redis --timeout=300s
+	$(K) delete job migrate --ignore-not-found
+	kubectl apply -f k8s/app.yaml
+	$(K) wait --for=condition=complete job/migrate --timeout=180s
+	$(K) rollout restart deployment
+	$(K) rollout status deployment --timeout=180s
+
+k8s-seed:
+	$(K) exec -i postgres-0 -- psql -U catalog -d catalog -v ON_ERROR_STOP=1 -v count=$(COUNT) < seed.sql
+
+k8s-status:
+	$(K) get hpa,pods -o wide
+	$(K) top pods
+
+k8s-down:
+	kind delete cluster --name $(CLUSTER)
