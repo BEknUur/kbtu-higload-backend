@@ -51,7 +51,7 @@ async def relay_batch(producer: AIOKafkaProducer) -> int:
             )
         ).all()
         if events:
-            async with asyncio.timeout(settings.kafka_timeout):
+            async with _kafka_deadline():
                 sent = [
                     await producer.send(
                         settings.kafka_topic,

@@ -426,3 +426,16 @@ async def test_outbox_events_go_through_kafka(rest: httpx.AsyncClient, monkeypat
     assert pending == 0
     await dispose()
     await redis_client.aclose()
+
+
+async def test_kafka_timeout_is_not_a_database_outage(rest: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    class SilentKafka:
+        async def send(self, *args, **kwargs) -> None:
+            await asyncio.Event().wait()
+
+    monkeypatch.setattr(settings, "kafka_timeout", 0.1)
+    await create(rest)
+    with pytest.raises(outbox_relay.KafkaUnavailable):
+        await outbox_relay.relay_batch(SilentKafka())
+    assert db.primary_breaker.failures == 0
+    await dispose()

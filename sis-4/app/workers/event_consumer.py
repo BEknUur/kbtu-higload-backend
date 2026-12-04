@@ -18,7 +18,7 @@ def new_consumer(group_id: str = settings.kafka_group) -> AIOKafkaConsumer:
         settings.kafka_topic,
         bootstrap_servers=settings.kafka_bootstrap,
         group_id=group_id,
-        enable_auto_commit=False, 
+        enable_auto_commit=False,
         auto_offset_reset="earliest",
     )
 

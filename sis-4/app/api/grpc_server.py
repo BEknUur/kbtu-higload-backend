@@ -10,7 +10,6 @@ import grpc
 from google.protobuf import empty_pb2
 from pydantic import ValidationError
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.exc import TimeoutError as PoolTimeout
 
 from app.cache import cache
 from app.services import service
@@ -36,7 +35,6 @@ ERRORS: dict[type[Exception], grpc.StatusCode] = {
     InvalidOperation: grpc.StatusCode.INVALID_ARGUMENT,
     IntegrityError: grpc.StatusCode.ALREADY_EXISTS,
     service.Unavailable: grpc.StatusCode.UNAVAILABLE,
-    PoolTimeout: grpc.StatusCode.UNAVAILABLE,
     OSError: grpc.StatusCode.UNAVAILABLE,
 }
 

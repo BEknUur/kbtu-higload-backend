@@ -6,7 +6,6 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, FastAPI, Header, Query, Request, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.exc import TimeoutError as PoolTimeout
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.cache import cache
@@ -91,7 +90,6 @@ async def integrity_error(request: Request, exc: IntegrityError) -> JSONResponse
 
 
 @app.exception_handler(service.Unavailable)
-@app.exception_handler(PoolTimeout)
 @app.exception_handler(OSError)
 async def unavailable(request: Request, exc: Exception) -> JSONResponse:
     return error(503, "dependency unavailable, retry later", {"Retry-After": "1"})

@@ -5,9 +5,9 @@ import { Counter, Rate } from 'k6/metrics';
 const PROTO = __ENV.PROTO || 'rest';
 const API = `${__ENV.URL || 'http://localhost:8080'}/api/v1`;
 const GRPC = __ENV.GRPC || 'localhost:30051';
-const SCALE = Number(__ENV.SCALE || 1); 
+const SCALE = Number(__ENV.SCALE || 1);
 const PRODUCTS = 1_000_000;
-const HOT = 2_000; 
+const HOT = 2_000;
 
 const STEPS = [
     ['r0200', 200, 60],
@@ -34,8 +34,8 @@ scenarios.writes = {
 };
 
 const DURATION = PROTO === 'grpc' ? 'grpc_req_duration' : 'http_req_duration';
-const failed = new Rate('req_failed');          
-const unavailable = new Counter('unavailable'); 
+const failed = new Rate('req_failed');
+const unavailable = new Counter('unavailable');
 
 const thresholds = { req_failed: ['rate<0.01'] };
 for (const [name] of STEPS) {
@@ -46,7 +46,6 @@ for (const name of ['card', 'list', 'filter', 'write']) {
     thresholds[`${DURATION}{name:${name}}`] = ['p(99)<80'];
     thresholds[`req_failed{name:${name}}`] = ['rate<0.01'];
 }
-thresholds.unavailable = ['count>=0'];
 
 export const options = {
     scenarios,
