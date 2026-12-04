@@ -1,6 +1,8 @@
 import asyncio
 import json
 import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 from aiokafka import AIOKafkaProducer
 from aiokafka.admin import AIOKafkaAdminClient, NewTopic
@@ -12,6 +14,10 @@ from app.database.models import OutboxEvent
 
 BATCH_SIZE = 100
 log = logging.getLogger("outbox-relay")
+
+
+class KafkaUnavailable(Exception):
+    pass
 
 
 async def ensure_topic() -> None:
@@ -63,6 +69,15 @@ async def relay_batch(producer: AIOKafkaProducer) -> int:
         for event in events:
             event.processed_at = func.now()
     return len(events)
+
+
+@asynccontextmanager
+async def _kafka_deadline() -> AsyncIterator[None]:
+    try:
+        async with asyncio.timeout(settings.kafka_timeout):
+            yield
+    except TimeoutError as exc:
+        raise KafkaUnavailable(f"no ack from Kafka in {settings.kafka_timeout} s") from exc
 
 
 async def run() -> None:

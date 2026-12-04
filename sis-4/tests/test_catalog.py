@@ -1,4 +1,5 @@
 import asyncio
+import time
 import uuid
 
 import grpc
@@ -6,7 +7,8 @@ import httpx
 import pytest
 import redis.asyncio as redis
 from google.protobuf import field_mask_pb2
-from sqlalchemy import event
+from sqlalchemy import event, text
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.cache import cache
 from app.services import service
@@ -16,7 +18,9 @@ from app.api import catalog_pb2_grpc as pb_grpc
 from app.clients import rest_request
 from app.config import settings
 from app.services.search import FakeSearchIndex
-from app.database.db import dispose, engine, read_engine
+from app.database import db
+from app.database.db import dispose, engine, guarded, read_engine
+from app.resilience import CircuitBreaker, CircuitOpen, Unavailable
 
 PRODUCTS = "/api/v1/admin/products"
 
@@ -122,7 +126,10 @@ async def test_update_of_missing_product_is_404_not_412(rest: httpx.AsyncClient)
 async def test_concurrent_duplicates_create_one_product(rest: httpx.AsyncClient) -> None:
     body, key = new_product(), unique("key")
 
-    responses = await asyncio.gather(*(create(rest, body, key) for _ in range(10)))
+    # A duplicate waits on the key's row lock for at most DB_TIMEOUT, then gets 503 and retries with the same key.
+    responses = await asyncio.gather(*(
+        rest_request(rest, "POST", PRODUCTS, json=body, headers={"Idempotency-Key": key}) for _ in range(10)
+    ))
 
     assert {r.status_code for r in responses} == {201}
     assert len({r.json()["id"] for r in responses}) == 1
@@ -289,6 +296,7 @@ async def test_cache_hit_and_invalidation(rest: httpx.AsyncClient) -> None:
         f"{PRODUCTS}/{product['id']}", json={"name": "Fresh"}, headers={"Idempotency-Key": unique("key"), "If-Match": "1"}
     )
     assert not await redis_client.exists(key)
+    assert not await redis_client.exists(f"stale:{key}")
     assert (await rest.get(f"/api/v1/products/{product['id']}")).json()["name"] == "Fresh"
     await redis_client.aclose()
 
@@ -330,6 +338,42 @@ async def test_categories_are_cached(rest: httpx.AsyncClient) -> None:
     first = (await rest.get("/api/v1/categories")).json()
     assert await redis_client.exists(cache.CATEGORIES_KEY)
     assert (await rest.get("/api/v1/categories")).json() == first
+    await redis_client.aclose()
+
+
+async def test_dead_database_opens_the_circuit() -> None:
+    dead = create_async_engine("postgresql+asyncpg://x:x@127.0.0.1:1/x")
+    session = guarded(async_sessionmaker(dead), CircuitBreaker("test", threshold=3, reset_after=60))
+
+    for _ in range(3):
+        with pytest.raises(Unavailable):
+            async with session() as s:
+                await s.execute(text("SELECT 1"))
+
+    started = time.monotonic()
+    with pytest.raises(CircuitOpen):
+        async with session() as s:
+            await s.execute(text("SELECT 1"))
+    assert time.monotonic() - started < 0.01
+    await dead.dispose()
+
+
+async def test_stale_card_is_served_when_database_is_down(monkeypatch: pytest.MonkeyPatch) -> None:
+    redis_client = redis.from_url(settings.redis_url, decode_responses=True)
+    monkeypatch.setattr(cache, "client", redis_client)
+    await redis_client.delete("product:3", "stale:product:3", "product:4", "stale:product:4")
+    fresh = await service.get_product(3)
+    await redis_client.delete("product:3")  # the fresh copy expired
+
+    monkeypatch.setattr(db.read_breaker, "failures", db.read_breaker.threshold)
+    monkeypatch.setattr(db.read_breaker, "opened_at", time.monotonic())
+
+    assert await service.get_product(3) == fresh
+    with pytest.raises(CircuitOpen):
+        await service.get_product(4)  # no stale copy: still 503
+    with pytest.raises(CircuitOpen):
+        await service.list_products()
+    await dispose()
     await redis_client.aclose()
 
 

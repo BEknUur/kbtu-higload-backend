@@ -8,9 +8,13 @@ class Settings(BaseSettings):
      #into seconds
     redis_timeout: float = 0.010
     db_timeout: float = 0.050
+    db_connect_timeout: float = 1.0
     cache_ttl: int = 60 
     cachne_not_ttl: int =30
     categories_ttl: int = 300
+    stale_ttl: int = 3600
+    breaker_threshold: int = 20
+    breaker_reset: float = 5.0
     cache_enabled: bool =True
     grpc_bind: str = "127.0.0.1:50051"
     grpc_target: str = "localhost:50051"

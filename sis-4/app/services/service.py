@@ -1,6 +1,7 @@
 import asyncio
 import hashlib
 import json
+import logging
 from collections import Counter
 from decimal import Decimal
 from typing import Any
@@ -12,9 +13,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.cache import cache
 from app.config import settings
+from app.resilience import Unavailable
 from app.database.db import ReadSession, Session
 from app.database.models import Category, IdempotencyKey, OutboxEvent, Product
 from app.schemas import CategoryOut, ProductCreate, ProductOut, ProductPage, ProductUpdate
+
+log = logging.getLogger("service")
 
 ACTIVE = "active"
 DELETED = "deleted"
@@ -35,10 +39,6 @@ class VersionMismatch(Exception):
 
 
 class IdempotencyKeyReused(Exception):
-    pass
-
-
-class Unavailable(Exception):
     pass
 
 
@@ -69,8 +69,16 @@ async def get_product(product_id: int) -> ProductOut:
         task = asyncio.create_task(_load_product(product_id))
         _loading[product_id] = task
         task.add_done_callback(lambda _: _loading.pop(product_id, None))
-    # shield: a waiter whose deadline ends must not cancel the load for the others
-    product = await asyncio.shield(task)
+    try:
+        # shield: a waiter whose deadline ends must not cancel the load for the others
+        product = await asyncio.shield(task)
+    except Unavailable:
+        # Graceful degradation: the database is down, an old card is better than a 503.
+        stale = await cache.get_stale(product_id)
+        if stale is None:
+            raise
+        log.warning("database unavailable, served stale product %s", product_id)
+        return ProductOut.model_validate_json(stale)
     if product is None:
         raise NotFound
     return product

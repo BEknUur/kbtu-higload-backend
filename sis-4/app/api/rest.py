@@ -12,6 +12,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from app.cache import cache
 from app.services import service
 from app.config import settings
+from app.database import db
 from app.database.db import dispose
 from app.schemas import CategoryOut, ProductCreate, ProductOut, ProductPage, ProductUpdate
 
@@ -146,6 +147,19 @@ async def update_product(
 @router.delete("/admin/products/{product_id}", status_code=204)
 async def delete_product(product_id: int) -> None:
     await service.delete_product(product_id)
+
+
+@app.get("/healthz", include_in_schema=False)
+async def healthz() -> dict[str, str]:
+    # Liveness and readiness: the process answers. Postgres and Redis are not checked on purpose:
+    # they are shared, so a failing check would take every pod out at once and kill cache hits too.
+    # Their outages are handled by the circuit breakers, which are shown here for debugging.
+    return {
+        "status": "ok",
+        "postgres_primary": db.primary_breaker.state,
+        "postgres_read": db.read_breaker.state,
+        "redis": cache.breaker.state,
+    }
 
 
 app.include_router(router)
