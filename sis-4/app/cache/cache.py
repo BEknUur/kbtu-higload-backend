@@ -23,7 +23,6 @@ client = redis.from_url(
 
 CATEGORIES_KEY = "categories"
 
-# Redis down costs a 10 ms timeout per call; with the circuit open the cache is skipped at once.
 breaker = CircuitBreaker("redis", settings.breaker_threshold, settings.breaker_reset)
 
 
@@ -37,12 +36,12 @@ def _stale_key(product_id: int) -> str:
 
 async def _safe(command: Awaitable[T]) -> T | None:
     if not breaker.allow():
-        command.close()  # type: ignore[attr-defined]  # a coroutine that is never awaited
+        command.close()  
         return None
     try:
         result = await command
-    except RedisError:
-        breaker.failure()
+    except RedisError as exc:
+        breaker.failure(type(exc).__name__)
         return None
     breaker.success()
     return result
@@ -58,7 +57,6 @@ async def put(product_id: int, value: str) -> None:
     if not settings.cache_enabled:
         return
     ttl = settings.cache_ttl + random.randint(0, settings.cache_ttl // 5)
-    # the stale copy lives longer and is read only when the database is down
     pipe = client.pipeline(transaction=False)
     pipe.set(_key(product_id), value, ex=ttl)
     pipe.set(_stale_key(product_id), value, ex=settings.stale_ttl)

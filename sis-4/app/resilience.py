@@ -50,11 +50,11 @@ class CircuitBreaker:
             log.warning("%s circuit closed", self.name)
         self.failures = 0
 
-    def failure(self) -> None:
+    def failure(self, reason: str = "") -> None:
         self.failures += 1
         if self.failures >= self.threshold:
             if self.failures == self.threshold:
-                log.warning("%s circuit opened after %s failures", self.name, self.threshold)
+                log.warning("%s circuit opened after %s failures, last: %s", self.name, self.threshold, reason)
             self.opened_at = time.monotonic()
 
 

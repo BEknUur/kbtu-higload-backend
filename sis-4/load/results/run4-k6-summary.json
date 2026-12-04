@@ -1,0 +1,258 @@
+{
+    "root_group": {
+        "checks": {},
+        "name": "",
+        "path": "",
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {}
+    },
+    "metrics": {
+        "unavailable": {
+            "count": 0,
+            "rate": 0,
+            "thresholds": {
+                "count>=0": false
+            }
+        },
+        "grpc_req_duration{name:card}": {
+            "avg": 16.80936899626482,
+            "p(50)": 1.7071375,
+            "p(95)": 115.24738644999996,
+            "p(99)": 179.67040710000012,
+            "max": 361.842699,
+            "count": 377744,
+            "thresholds": {
+                "p(99)<80": true
+            }
+        },
+        "req_failed{scenario:r0100}": {
+            "passes": 0,
+            "fails": 12001,
+            "thresholds": {
+                "rate<0.01": false
+            },
+            "value": 0
+        },
+        "grpc_req_duration{scenario:r2000}": {
+            "max": 361.842699,
+            "count": 239884,
+            "avg": 28.759324589526877,
+            "p(50)": 6.4522010000000005,
+            "p(95)": 131.51819094999988,
+            "p(99)": 196.75748897999992,
+            "thresholds": {
+                "p(99)<80": true
+            }
+        },
+        "grpc_req_duration{scenario:r0200}": {
+            "avg": 2.990907285059576,
+            "p(50)": 2.816517,
+            "p(95)": 6.40213,
+            "p(99)": 7.920945,
+            "max": 13.386922,
+            "count": 12001,
+            "thresholds": {
+                "p(99)<80": false
+            }
+        },
+        "req_failed{scenario:r0200}": {
+            "passes": 0,
+            "fails": 12001,
+            "thresholds": {
+                "rate<0.01": false
+            },
+            "value": 0
+        },
+        "iteration_duration": {
+            "p(99)": 160.03453033999986,
+            "max": 369.761362,
+            "count": 621490,
+            "avg": 13.554302280917224,
+            "p(50)": 3.335236,
+            "p(95)": 91.33346744999987
+        },
+        "req_failed{scenario:r2000}": {
+            "passes": 0,
+            "fails": 239884,
+            "thresholds": {
+                "rate<0.01": false
+            },
+            "value": 0
+        },
+        "grpc_req_duration{scenario:r0100}": {
+            "p(99)": 9.339423,
+            "max": 13.781699,
+            "count": 12001,
+            "avg": 3.9101041359886795,
+            "p(50)": 3.474978,
+            "p(95)": 7.74631,
+            "thresholds": {
+                "p(99)<80": false
+            }
+        },
+        "data_received": {
+            "count": 1051080619,
+            "rate": 1668329.8754045197
+        },
+        "req_failed{name:list}": {
+            "passes": 0,
+            "fails": 152116,
+            "thresholds": {
+                "rate<0.01": false
+            },
+            "value": 0
+        },
+        "dropped_iterations": {
+            "count": 116,
+            "rate": 0.18412123870293176
+        },
+        "req_failed{scenario:r1500}": {
+            "passes": 0,
+            "fails": 180001,
+            "thresholds": {
+                "rate<0.01": false
+            },
+            "value": 0
+        },
+        "req_failed{name:write}": {
+            "fails": 12601,
+            "passes": 0,
+            "thresholds": {
+                "rate<0.01": false
+            },
+            "value": 0
+        },
+        "req_failed{scenario:r1000}": {
+            "passes": 0,
+            "fails": 120001,
+            "thresholds": {
+                "rate<0.01": false
+            },
+            "value": 0
+        },
+        "vus_max": {
+            "value": 262,
+            "min": 220,
+            "max": 262
+        },
+        "grpc_req_duration{scenario:r1000}": {
+            "p(95)": 7.112083,
+            "p(99)": 23.615974,
+            "max": 79.940681,
+            "count": 120001,
+            "avg": 2.911079367546979,
+            "p(50)": 2.291938,
+            "thresholds": {
+                "p(99)<80": false
+            }
+        },
+        "req_failed{scenario:r0500}": {
+            "fails": 45001,
+            "passes": 0,
+            "thresholds": {
+                "rate<0.01": false
+            },
+            "value": 0
+        },
+        "grpc_req_duration{name:write}": {
+            "avg": 10.113741544877376,
+            "p(50)": 7.811481,
+            "p(95)": 25.689756,
+            "p(99)": 35.305521,
+            "max": 75.954521,
+            "count": 12601,
+            "thresholds": {
+                "p(99)<80": false
+            }
+        },
+        "iterations": {
+            "count": 621490,
+            "rate": 986.4612813921126
+        },
+        "grpc_req_duration{name:filter}": {
+            "p(95)": 26.006948100000017,
+            "p(99)": 43.079543850000086,
+            "max": 124.955214,
+            "count": 91630,
+            "avg": 7.6149659524064095,
+            "p(50)": 4.141618,
+            "thresholds": {
+                "p(99)<80": false
+            }
+        },
+        "req_failed{name:filter}": {
+            "passes": 0,
+            "fails": 91630,
+            "thresholds": {
+                "rate<0.01": false
+            },
+            "value": 0
+        },
+        "data_sent": {
+            "count": 48925754,
+            "rate": 77657.50371512861
+        },
+        "req_failed": {
+            "passes": 0,
+            "fails": 634091,
+            "thresholds": {
+                "rate<0.01": false
+            },
+            "value": 0
+        },
+        "grpc_req_duration{scenario:r1500}": {
+            "p(99)": 15.260174,
+            "max": 56.580089,
+            "count": 180001,
+            "avg": 3.082184439675318,
+            "p(50)": 2.571315,
+            "p(95)": 8.103055,
+            "thresholds": {
+                "p(99)<80": false
+            }
+        },
+        "grpc_req_duration": {
+            "p(99)": 158.14438279999996,
+            "max": 361.842699,
+            "count": 634091,
+            "avg": 13.068505058621197,
+            "p(50)": 3.025454,
+            "p(95)": 89.3975265
+        },
+        "grpc_req_duration{scenario:r0500}": {
+            "avg": 2.200017551809989,
+            "p(50)": 2.210337,
+            "p(95)": 4.632509,
+            "p(99)": 6.213196,
+            "max": 44.366485,
+            "count": 45001,
+            "thresholds": {
+                "p(99)<80": false
+            }
+        },
+        "vus": {
+            "value": 0,
+            "min": 0,
+            "max": 112
+        },
+        "req_failed{name:card}": {
+            "passes": 0,
+            "fails": 377744,
+            "thresholds": {
+                "rate<0.01": false
+            },
+            "value": 0
+        },
+        "grpc_req_duration{name:list}": {
+            "avg": 7.308768121532245,
+            "p(50)": 3.855003,
+            "p(95)": 25.6323915,
+            "p(99)": 42.660264850000004,
+            "max": 104.356381,
+            "count": 152116,
+            "thresholds": {
+                "p(99)<80": false
+            }
+        }
+    }
+}

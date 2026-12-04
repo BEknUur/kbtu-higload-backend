@@ -1,4 +1,5 @@
 import asyncio
+import signal
 import functools
 from collections.abc import Awaitable, Callable
 from decimal import Decimal, InvalidOperation
@@ -173,13 +174,22 @@ class Catalog(pb_grpc.ProductServiceServicer):
 
 
 async def serve() -> None:
-    server = grpc.aio.server()
+    server = grpc.aio.server(options=[
+        ("grpc.max_connection_age_ms", 30_000),
+        ("grpc.max_connection_age_grace_ms", 5_000),
+    ])
     pb_grpc.add_ProductServiceServicer_to_server(Catalog(), server)
-    credentials = grpc.ssl_server_credentials(
-        [(Path(settings.tls_key).read_bytes(), Path(settings.tls_cert).read_bytes())]
-    )
-    server.add_secure_port(settings.grpc_bind, credentials)
+    if settings.grpc_tls:
+        credentials = grpc.ssl_server_credentials(
+            [(Path(settings.tls_key).read_bytes(), Path(settings.tls_cert).read_bytes())]
+        )
+        server.add_secure_port(settings.grpc_bind, credentials)
+    else:
+        server.add_insecure_port(settings.grpc_bind)
     await server.start()
+    asyncio.get_running_loop().add_signal_handler(
+        signal.SIGTERM, lambda: asyncio.ensure_future(server.stop(grace=10))
+    )
     try:
         await server.wait_for_termination()
     finally:

@@ -5,12 +5,15 @@ WORKDIR /app
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1
 
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-dev --no-install-project
+RUN uv sync --frozen --no-install-project
 
 COPY alembic.ini ./
 COPY migrations ./migrations
+COPY proto ./proto
 COPY app ./app
+RUN python -m grpc_tools.protoc -Iapp/api=proto --python_out=. --pyi_out=. --grpc_python_out=. proto/catalog.proto \
+    && uv sync --frozen --no-dev --no-install-project
 
 USER nobody
-EXPOSE 8000
+EXPOSE 8000 50051
 CMD ["hypercorn", "app.api.rest:app", "--bind", "0.0.0.0:8000", "--graceful-timeout", "10"]

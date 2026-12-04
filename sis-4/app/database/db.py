@@ -10,8 +10,6 @@ from app.resilience import CircuitBreaker, Unavailable
 
 
 def _engine(url: str) -> AsyncEngine:
-    # The pool is the bulkhead: 10 connections per pool, a request waits at most db_timeout for one,
-    # and reads (replica) and writes (primary) have separate pools, so slow reads cannot starve writes.
     return create_async_engine(
         url,
         pool_size=10,
@@ -44,9 +42,7 @@ def guarded(
             if not is_outage(exc):
                 breaker.success()
                 raise
-            breaker.failure()
-            # One error type for every outage (refused, lost connection, query or pool timeout),
-            # so the API maps all of them to 503 in one place.
+            breaker.failure(type(exc).__name__)
             raise Unavailable(f"{breaker.name}: {type(exc).__name__}: {exc}") from exc
         breaker.success()
 

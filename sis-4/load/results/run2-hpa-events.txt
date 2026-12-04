@@ -1,0 +1,7 @@
+TIME                   MESSAGE
+2026-12-04T14:06:09Z   New size: 4; reason: cpu resource utilization (percentage of request) above target
+2026-12-04T14:07:24Z   New size: 6; reason: cpu resource utilization (percentage of request) above target
+2026-12-04T14:09:24Z   New size: 8; reason: cpu resource utilization (percentage of request) above target
+2026-12-04T14:02:09Z   New size: 4; reason: All metrics below target
+2026-12-04T14:14:24Z   New size: 2; reason: All metrics below target
+2026-12-04T14:14:09Z   New size: 5; reason: All metrics below target

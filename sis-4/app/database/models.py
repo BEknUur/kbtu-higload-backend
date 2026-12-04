@@ -25,6 +25,7 @@ class Product(Base):
         CheckConstraint("status IN ('active', 'deleted')", name="status_valid"),
         #indexes
         Index("products_category_id", "category_id", "id", postgresql_where=text("status = 'active'")),
+        Index("products_category_price", "category_id", "price", postgresql_where=text("status = 'active'")),
         Index("products_attributes", "attributes", postgresql_using="gin",
               postgresql_ops={"attributes": "jsonb_path_ops"}),
     )

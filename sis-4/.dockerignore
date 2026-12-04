@@ -6,3 +6,4 @@ certs
 tests
 k8s
 benchmarks
+app/api/catalog_pb2*
